@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tower Control 3D</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --blue: #2563eb;
+      --red: #dc2626;
+      --gold: #f59e0b;
+      --green: #10b981;
+      --dark: #0f172a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #082f49;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #fff;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: 480px;
+      max-height: 920px;
+      overflow: hidden;
+      background: #38bdf8;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    @media (min-width: 500px) and (min-height: 700px) {
+      #app {
+        height: 94vh;
+        border-radius: 24px;
+        border: 4px solid #1e293b;
+      }
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: ew-resize;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* HUD */
+    .hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 5;
+      gap: 8px;
+    }
+
+    .pill {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(6px);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.28);
+      background: rgba(15, 23, 42, 0.8);
+      color: #fff;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.28);
+    }
+
+    /* Enemy Base HP Bar */
+    .base-hp-wrap {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 76%;
+      max-width: 310px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .base-hp-bar {
+      width: 100%;
+      height: 18px;
+      background: rgba(15, 23, 42, 0.86);
+      border-radius: 999px;
+      padding: 2px;
+      border: 2px solid rgba(255,255,255,0.45);
+      overflow: hidden;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+    }
+
+    .base-hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ef4444, #f97316, #facc15);
+      border-radius: 999px;
+      transition: width 0.08s linear;
+    }
+
+    .base-hp-text {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 900;
+      margin-top: 3px;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.9);
+      letter-spacing: 0.4px;
+    }
+
+    /* Loot Timer Banner */
+    #lootBanner {
+      display: none;
+      position: absolute;
+      top: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 15px;
+      padding: 7px 18px;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.6);
+      border: 2px solid #fef08a;
+      z-index: 6;
+      pointer-events: none;
+      animation: pulse 0.65s infinite alternate;
+      white-space: nowrap;
+    }
+
+    @keyframes pulse {
+      from { transform: translateX(-50%) scale(1); }
+      to { transform: translateX(-50%) scale(1.06); }
+    }
+
+    /* Champion Button */
+    #champBtn {
+      position: absolute;
+      bottom: 20px;
+      right: 16px;
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      border: 3px solid rgba(255,255,255,0.45);
+      background: rgba(15, 23, 42, 0.82);
+      color: #fff;
+      font-weight: 900;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 7;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+      overflow: hidden;
+      transition: transform 0.12s;
+    }
+
+    #champBtn.ready {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border-color: #fef08a;
+      animation: champReady 0.75s infinite alternate;
+    }
+
+    #champBtn .fill {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 0%;
+      background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+      z-index: 0;
+      transition: height 0.1s linear;
+    }
+
+    #champBtn.ready .fill { display: none; }
+
+    #champBtn span {
+      position: relative;
+      z-index: 1;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+    }
+
+    @keyframes champReady {
+      from { transform: scale(1); box-shadow: 0 0 12px rgba(250, 204, 21, 0.55); }
+      to { transform: scale(1.09); box-shadow: 0 0 26px rgba(250, 204, 21, 1); }
+    }
+
+    /* Overlays */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.74);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 20;
+      text-align: center;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 360px;
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 2px solid rgba(255,255,255,0.16);
+      border-radius: 24px;
+      padding: 20px 18px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #60a5fa, #fde047);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin: 0 0 14px;
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: space-around;
+      background: rgba(255,255,255,0.07);
+      border-radius: 14px;
+      padding: 10px;
+      margin-bottom: 12px;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .upgrades {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .upgrade-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(255,255,255,0.14);
+      background: rgba(51, 65, 85, 0.72);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s, background 0.15s;
+    }
+
+    .upgrade-btn:active { transform: scale(0.98); }
+    .upgrade-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .upgrade-info { text-align: left; }
+    .upgrade-info .name { font-size: 14px; display: block; }
+    .upgrade-info .lvl { font-size: 11px; color: #94a3b8; }
+
+    .upgrade-cost {
+      background: #f59e0b;
+      color: #0f172a;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45);
+      transition: transform 0.1s;
+    }
+
+    .primary-btn:active { transform: scale(0.97); }
+    .primary-btn.green {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 8px 22px rgba(16, 185, 129, 0.45);
+    }
+    .primary-btn.orange {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      box-shadow: 0 8px 22px rgba(245, 158, 11, 0.45);
+    }
+
+    .reset-link {
+      margin-top: 10px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 11px;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .reset-link:hover { color: #f87171; }
+
+    .hint {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 8px;
+      margin-bottom: 0;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="canvas-container"></div>
+
+    <!-- HUD -->
+    <div class="hud">
+      <div class="pill" id="levelPill">🏆 Nv. 1</div>
+      <div class="pill" id="coinPill">🪙 0</div>
+      <div class="hud-right">
+        <button class="icon-btn" id="soundBtn" title="Sonido">🔊</button>
+      </div>
+    </div>
+
+    <div class="base-hp-wrap" id="baseHpWrap">
+      <div class="base-hp-bar">
+        <div class="base-hp-fill" id="baseHpFill"></div>
+      </div>
+      <div class="base-hp-text" id="baseHpText">FORTALEZA ENEMIGA</div>
+    </div>
+
+    <div id="lootBanner">⛏️ ¡SAQUEO! +0 LADRILLOS</div>
+
+    <!-- Champion Button -->
+    <button id="champBtn" title="Lanzar Campeón (Espacio)">
+      <div class="fill" id="champFill"></div>
+      <span style="font-size:22px; line-height:1;">👑</span>
+      <span id="champLabel">0%</span>
+    </button>
+
+    <!-- Start / Upgrade Menu -->
+    <div class="overlay" id="menuOverlay">
+      <div class="card">
+        <h1>Tower Control 3D</h1>
+        <p class="subtitle">Cubre los flancos, multiplica tu horda y derriba la fortaleza.</p>
+
+        <div class="stats-row">
+          <div>🏆 Nv. <span id="menuLevel">1</span></div>
+          <div>🪙 <span id="menuCoins">0</span></div>
+          <div>🧱 <span id="menuBricks">0</span></div>
+        </div>
+
+        <div class="upgrades">
+          <button class="upgrade-btn" id="upFireRate">
+            <div class="upgrade-info">
+              <span class="name">🔫 Cadencia de Cañón</span>
+              <span class="lvl" id="lvlFireRate">Nv. 1 (+12% por nivel)</span>
+            </div>
+            <span class="upgrade-cost" id="costFireRate">🪙 45</span>
+          </button>
+
+          <button class="upgrade-btn" id="upMobPower">
+            <div class="upgrade-info">
+              <span class="name">💪 Fuerza de Mob</span>
+              <span class="lvl" id="lvlMobPower">Nv. 1</span>
+            </div>
+            <span class="upgrade-cost" id="costMobPower">🪙 55</span>
+          </button>
+
+          <button class="upgrade-btn" id="upChamp">
+            <div class="upgrade-info">
+              <span class="name">👑 Nivel de Campeón</span>
+              <span class="lvl" id="lvlChamp">Nv. 1</span>
+            </div>
+            <span class="upgrade-cost" id="costChamp">🪙 80</span>
+          </button>
+        </div>
+
+        <button class="primary-btn" id="playBtn">▶ JUGAR</button>
+        <p class="hint">PC: Mouse o Flechas (A/D) · Espacio: Campeón<br>Móvil: Desliza el dedo para mover y disparar</p>
+        <button class="reset-link" id="resetBtn">Reiniciar progreso</button>
+      </div>
+    </div>
+
+    <!-- End Overlay -->
+    <div class="overlay hidden" id="endOverlay">
+      <div class="card">
+        <h1 id="endTitle">¡VICTORIA!</h1>
+        <p class="subtitle" id="endSubtitle">Destruiste la fortaleza enemiga</p>
+
+        <div class="stats-row">
+          <div>🪙 +<span id="endCoins">0</span></div>
+          <div>🧱 +<span id="endBricks">0</span></div>
+        </div>
+
+        <button class="primary-btn green" id="endNextBtn">SIGUIENTE NIVEL</button>
+        <button class="primary-btn orange" id="endMenuBtn" style="margin-top:10px; font-size:15px; padding:11px;">🛒 MEJORAS / MENÚ</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const container = document.getElementById('canvas-container');
+      const app = document.getElementById('app');
+
+      // DOM elements
+      const levelPill = document.getElementById('levelPill');
+      const coinPill = document.getElementById('coinPill');
+      const baseHpFill = document.getElementById('baseHpFill');
+      const baseHpText = document.getElementById('baseHpText');
+      const lootBanner = document.getElementById('lootBanner');
+      const champBtn = document.getElementById('champBtn');
+      const champFill = document.getElementById('champFill');
+      const champLabel = document.getElementById('champLabel');
+      const soundBtn = document.getElementById('soundBtn');
+
+      const menuOverlay = document.getElementById('menuOverlay');
+      const endOverlay = document.getElementById('endOverlay');
+      const playBtn = document.getElementById('playBtn');
+      const endNextBtn = document.getElementById('endNextBtn');
+      const endMenuBtn = document.getElementById('endMenuBtn');
+      const resetBtn = document.getElementById('resetBtn');
+
+      const menuLevel = document.getElementById('menuLevel');
+      const menuCoins = document.getElementById('menuCoins');
+      const menuBricks = document.getElementById('menuBricks');
+
+      const upFireRate = document.getElementById('upFireRate');
+      const upMobPower = document.getElementById('upMobPower');
+      const upChamp = document.getElementById('upChamp');
+
+      const lvlFireRate = document.getElementById('lvlFireRate');
+      const lvlMobPower = document.getElementById('lvlMobPower');
+      const lvlChamp = document.getElementById('lvlChamp');
+      const costFireRate = document.getElementById('costFireRate');
+      const costMobPower = document.getElementById('costMobPower');
+      const costChamp = document.getElementById('costChamp');
+
+      const endTitle = document.getElementById('endTitle');
+      const endSubtitle = document.getElementById('endSubtitle');
+      const endCoins = document.getElementById('endCoins');
+      const endBricks = document.getElementById('endBricks');
+
+      // --- SAVE SYSTEM ---
+      const SAVE_KEY = 'mob_control_3d_save_v3';
+      const defaultSave = {
+        level: 1,
+        coins: 0,
+        bricks: 0,
+        fireRateLvl: 1,
+        mobPowerLvl: 1,
+        champLvl: 1,
+        sound: true
+      };
+      let save = { ...defaultSave };
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (raw) save = { ...defaultSave, ...JSON.parse(raw) };
+        } catch (e) {}
+      }
+      function persistSave() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+        } catch (e) {}
+      }
+      loadSave();
+
+      // --- REBALANCED ECONOMY ---
+      const MAX_FR_LVL = 10;
+      const costFR = () => Math.floor(45 * Math.pow(1.9, save.fireRateLvl - 1));
+      const costMP = () => Math.floor(55 * Math.pow(1.85, save.mobPowerLvl - 1));
+      const costCH = () => Math.floor(80 * Math.pow(1.95, save.champLvl - 1));
+
+      function updateUI() {
+        levelPill.textContent = `🏆 Nv. ${save.level}`;
+        coinPill.textContent = `🪙 ${save.coins}`;
+        soundBtn.textContent = save.sound ? '🔊' : '🔇';
+
+        menuLevel.textContent = save.level;
+        menuCoins.textContent = save.coins;
+        menuBricks.textContent = save.bricks;
+
+        lvlFireRate.textContent = save.fireRateLvl >= MAX_FR_LVL
+          ? `Nv. ${save.fireRateLvl} (MÁX)`
+          : `Nv. ${save.fireRateLvl} (+12% por nv.)`;
+        lvlMobPower.textContent = `Nv. ${save.mobPowerLvl}`;
+        lvlChamp.textContent = `Nv. ${save.champLvl}`;
+
+        const cf = costFR(), cm = costMP(), cc = costCH();
+        costFireRate.textContent = save.fireRateLvl >= MAX_FR_LVL ? 'MÁX' : `🪙 ${cf}`;
+        costMobPower.textContent = `🪙 ${cm}`;
+        costChamp.textContent = `🪙 ${cc}`;
+
+        upFireRate.disabled = save.fireRateLvl >= MAX_FR_LVL || save.coins < cf;
+        upMobPower.disabled = save.coins < cm;
+        upChamp.disabled = save.coins < cc;
+      }
+
+      soundBtn.addEventListener('click', () => {
+        save.sound = !save.sound;
+        persistSave();
+        updateUI();
+      });
+
+      upFireRate.addEventListener('click', () => {
+        const c = costFR();
+        if (save.fireRateLvl < MAX_FR_LVL && save.coins >= c) {
+          save.coins -= c;
+          save.fireRateLvl++;
+          persistSave();
+          updateUI();
+          playTone(600, 920, 0.12, 'sine', 0.08);
+        }
+      });
+
+      upMobPower.addEventListener('click', () => {
+        const c = costMP();
+        if (save.coins >= c) {
+          save.coins -= c;
+          save.mobPowerLvl++;
+          persistSave();
+          updateUI();
+          playTone(600, 920, 0.12, 'sine', 0.08);
+        }
+      });
+
+      upChamp.addEventListener('click', () => {
+        const c = costCH();
+        if (save.coins >= c) {
+          save.coins -= c;
+          save.champLvl++;
+          persistSave();
+          updateUI();
+          playTone(600, 920, 0.12, 'sine', 0.08);
+        }
+      });
+
+      let resetArmed = false;
+      let resetTimer = null;
+      resetBtn.addEventListener('click', () => {
+        if (!resetArmed) {
+          resetArmed = true;
+          resetBtn.textContent = '¿Seguro? Toca otra vez para reiniciar';
+          resetTimer = setTimeout(() => {
+            resetArmed = false;
+            resetBtn.textContent = 'Reiniciar progreso';
+          }, 3000);
+          return;
+        }
+        clearTimeout(resetTimer);
+        resetArmed = false;
+        resetBtn.textContent = 'Reiniciar progreso';
+        save = { ...defaultSave, sound: save.sound };
+        persistSave();
+        updateUI();
+        setupLevel(save.level);
+      });
+
+      // --- WEB AUDIO SYNTH ---
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!save.sound) return;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      let lastShotSnd = 0, lastHitSnd = 0, lastMultSnd = 0;
+      function playTone(freq, endFreq, dur, type = 'triangle', vol = 0.08) {
+        if (!save.sound || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+
+      const sfxShoot = () => {
+        const now = performance.now();
+        if (now - lastShotSnd < 95) return;
+        lastShotSnd = now;
+        playTone(300, 120, 0.07, 'triangle', 0.05);
+      };
+      const sfxMultiply = () => {
+        const now = performance.now();
+        if (now - lastMultSnd < 110) return;
+        lastMultSnd = now;
+        playTone(540, 920, 0.09, 'sine', 0.06);
+      };
+      const sfxHit = () => {
+        const now = performance.now();
+        if (now - lastHitSnd < 85) return;
+        lastHitSnd = now;
+        playTone(170, 75, 0.05, 'square', 0.025);
+      };
+      const sfxChamp = () => {
+        playTone(140, 420, 0.25, 'sawtooth', 0.08);
+        setTimeout(() => playTone(420, 680, 0.22, 'triangle', 0.08), 90);
+      };
+      const sfxWin = () => {
+        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, f, 0.16, 'triangle', 0.09), i * 110));
+      };
+      const sfxLose = () => {
+        [290, 220, 165].forEach((f, i) => setTimeout(() => playTone(f, f * 0.85, 0.22, 'sawtooth', 0.07), i * 140));
+      };
+
+      // --- PROCEDURAL CANVAS TEXTURES ---
+      function createSandTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const g = c.getContext('2d');
+        const grad = g.createLinearGradient(0, 0, 512, 512);
+        grad.addColorStop(0, '#f6d38b');
+        grad.addColorStop(0.5, '#eab664');
+        grad.addColorStop(1, '#dfa44d');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 512, 512);
+
+        // Sand grain & ripples
+        for (let i = 0; i < 4200; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const r = 0.6 + Math.random() * 1.8;
+          g.fillStyle = Math.random() > 0.5 ? 'rgba(255,248,220,0.22)' : 'rgba(146,96,35,0.14)';
+          g.fillRect(x, y, r, r);
+        }
+
+        // Subtle lane markings
+        g.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        g.fillRect(148, 0, 8, 512);
+        g.fillRect(356, 0, 8, 512);
+
+        // Palm frond shadow decals
+        const drawPalmShadow = (cx, cy, rot, scale) => {
+          g.save();
+          g.translate(cx, cy);
+          g.rotate(rot);
+          g.scale(scale, scale);
+          g.fillStyle = 'rgba(30, 58, 42, 0.14)';
+          for (let k = 0; k < 7; k++) {
+            g.save();
+            g.rotate((k - 3) * 0.42);
+            g.beginPath();
+            g.ellipse(0, -55, 11, 56, 0, 0, Math.PI * 2);
+            g.fill();
+            g.restore();
+          }
+          g.restore();
+        };
+        drawPalmShadow(85, 140, 0.3, 0.95);
+        drawPalmShadow(430, 340, -0.5, 1.05);
+        drawPalmShadow(110, 420, 0.9, 0.8);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 2.6);
+        return tex;
+      }
+
+      function createWoodTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const g = c.getContext('2d');
+        g.fillStyle = '#8b5a2b';
+        g.fillRect(0, 0, 256, 256);
+        for (let y = 0; y < 256; y += 16) {
+          g.fillStyle = y % 32 === 0 ? 'rgba(60,32,10,0.35)' : 'rgba(217,167,115,0.18)';
+          g.fillRect(0, y, 256, 6);
+        }
+        for (let i = 0; i < 600; i++) {
+          g.fillStyle = 'rgba(40,20,5,0.16)';
+          g.fillRect(Math.random() * 256, Math.random() * 256, 18, 2);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 6);
+        return tex;
+      }
+
+      function createWaterTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const g = c.getContext('2d');
+        const grad = g.createLinearGradient(0, 0, 512, 512);
+        grad.addColorStop(0, '#06b6d4');
+        grad.addColorStop(0.5, '#0ea5e9');
+        grad.addColorStop(1, '#0284c7');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 512, 512);
+
+        // Caustic waves
+        g.strokeStyle = 'rgba(224, 242, 254, 0.28)';
+        g.lineWidth = 4;
+        for (let y = 20; y < 512; y += 44) {
+          g.beginPath();
+          for (let x = 0; x <= 512; x += 24) {
+            const wy = y + Math.sin(x * 0.04 + y * 0.05) * 9;
+            if (x === 0) g.moveTo(x, wy);
+            else g.lineTo(x, wy);
+          }
+          g.stroke();
+        }
+
+        // Sparkles
+        for (let i = 0; i < 120; i++) {
+          const sx = Math.random() * 512;
+          const sy = Math.random() * 512;
+          g.fillStyle = 'rgba(255, 255, 255, 0.75)';
+          g.beginPath();
+          g.arc(sx, sy, 1.5 + Math.random() * 2.5, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(4, 4);
+        return tex;
+      }
+
+      function createGateLabelTexture(mult, isPlus = false) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 128;
+        const g = c.getContext('2d');
+        const bg = g.createLinearGradient(0, 0, 0, 128);
+        if (mult >= 4) {
+          bg.addColorStop(0, 'rgba(168, 85, 247, 0.55)');
+          bg.addColorStop(1, 'rgba(59, 130, 246, 0.35)');
+        } else if (mult === 3) {
+          bg.addColorStop(0, 'rgba(245, 158, 11, 0.5)');
+          bg.addColorStop(1, 'rgba(37, 99, 235, 0.35)');
+        } else {
+          bg.addColorStop(0, 'rgba(56, 189, 248, 0.52)');
+          bg.addColorStop(1, 'rgba(29, 78, 216, 0.32)');
+        }
+        g.fillStyle = bg;
+        g.fillRect(0, 0, 256, 128);
+
+        g.font = '900 80px system-ui, sans-serif';
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.lineWidth = 10;
+        g.strokeStyle = '#0f172a';
+        const txt = isPlus ? `+${mult}` : `x${mult}`;
+        g.strokeText(txt, 128, 66);
+        g.fillText(txt, 128, 66);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createHpSpriteTexture(hp, maxHp, label) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 64;
+        const g = c.getContext('2d');
+        g.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        g.beginPath();
+        g.roundRect(8, 14, 240, 36, 18);
+        g.fill();
+        const pct = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
+        const fg = g.createLinearGradient(14, 0, 242, 0);
+        fg.addColorStop(0, '#ef4444');
+        fg.addColorStop(1, '#facc15');
+        g.fillStyle = fg;
+        g.beginPath();
+        g.roundRect(14, 20, Math.max(0, 228 * pct), 24, 12);
+        g.fill();
+        g.font = '900 22px system-ui, sans-serif';
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(`${label} ${Math.ceil(hp)}`, 128, 33);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createPedestalLabelTexture(text, bgHex) {
+        const c = document.createElement('canvas');
+        c.width = 192;
+        c.height = 72;
+        const g = c.getContext('2d');
+        g.fillStyle = bgHex;
+        g.beginPath();
+        g.roundRect(6, 6, 180, 60, 14);
+        g.fill();
+        g.lineWidth = 5;
+        g.strokeStyle = '#0f172a';
+        g.stroke();
+        g.font = '900 34px system-ui, sans-serif';
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(text, 96, 38);
+        return new THREE.CanvasTexture(c);
+      }
+
+      // --- THREE.JS 3D SCENE ---
+      const FIELD_W = 12;
+      const FIELD_HALF = FIELD_W / 2;
+      const CANNON_Z = 14.5;
+      const BASE_Z = -17.5;
+      const DANGER_Z = 12.8;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x38bdf8);
+      scene.fog = new THREE.Fog(0x7dd3fc, 32, 72);
+
+      const camera = new THREE.PerspectiveCamera(48, 9 / 16, 0.5, 140);
+      camera.position.set(0, 16.2, 26.0);
+      camera.lookAt(0, 0, -2.5);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // Warm coastal lighting
+      const hemi = new THREE.HemisphereLight(0xe0f7fa, 0xd97706, 0.9);
+      scene.add(hemi);
+
+      const sun = new THREE.DirectionalLight(0xfffbeb, 1.15);
+      sun.position.set(13, 28, 15);
+      sun.castShadow = true;
+      sun.shadow.mapSize.width = 1024;
+      sun.shadow.mapSize.height = 1024;
+      sun.shadow.camera.near = 4;
+      sun.shadow.camera.far = 70;
+      sun.shadow.camera.left = -18;
+      sun.shadow.camera.right = 18;
+      sun.shadow.camera.top = 26;
+      sun.shadow.camera.bottom = -26;
+      scene.add(sun);
+
+      // Textured golden sand bridge deck
+      const sandTex = createSandTexture();
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(FIELD_W, 42),
+        new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.85 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(0, 0, -2);
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      // Animated turquoise ocean
+      const waterTex = createWaterTexture();
+      const water = new THREE.Mesh(
+        new THREE.PlaneGeometry(130, 130),
+        new THREE.MeshStandardMaterial({ map: waterTex, roughness: 0.25, metalness: 0.2 })
+      );
+      water.rotation.x = -Math.PI / 2;
+      water.position.set(0, -0.55, -8);
+      scene.add(water);
+
+      // Wooden & stone bridge rails + posts
+      const woodTex = createWoodTexture();
+      const railMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.72 });
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 });
+
+      [-FIELD_HALF - 0.45, FIELD_HALF + 0.45].forEach((rx) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.05, 42), railMat);
+        rail.position.set(rx, 0.48, -2);
+        rail.castShadow = true;
+        rail.receiveShadow = true;
+        scene.add(rail);
+
+        for (let z = -20; z <= 16; z += 4.5) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.75, 1.1), postMat);
+          post.position.set(rx * 1.03, 0.2, z);
+          post.castShadow = true;
+          scene.add(post);
+        }
+      });
+
+      // Danger line
+      const dangerLine = new THREE.Mesh(
+        new THREE.PlaneGeometry(FIELD_W, 0.26),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.72 })
+      );
+      dangerLine.rotation.x = -Math.PI / 2;
+      dangerLine.position.set(0, 0.03, DANGER_Z);
+      scene.add(dangerLine);
+
+      // Coastal palm trees along the sides
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 });
+      const frondMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.65 });
+      [
+        [-9.2, 8], [-9.6, -4], [-9.4, -15],
+        [9.2, 6], [9.7, -6], [9.3, -16]
+      ].forEach(([px, pz], idx) => {
+        const palm = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 5.2, 7), trunkMat);
+        trunk.position.y = 2.4;
+        trunk.rotation.z = px < 0 ? 0.14 : -0.14;
+        trunk.castShadow = true;
+        palm.add(trunk);
+
+        for (let f = 0; f < 6; f++) {
+          const frond = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.8, 5), frondMat);
+          const ang = (f / 6) * Math.PI * 2 + idx;
+          frond.position.set(Math.cos(ang) * 1.1, 4.9, Math.sin(ang) * 1.1);
+          frond.rotation.z = -Math.cos(ang) * 1.15;
+          frond.rotation.x = Math.sin(ang) * 1.15;
+          palm.add(frond);
+        }
+        palm.position.set(px, -0.4, pz);
+        scene.add(palm);
+      });
+
+      // --- 3D ENEMY FORTRESS ---
+      const baseGroup = new THREE.Group();
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 });
+      const baseTrimMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.7 });
+      const mainKeep = new THREE.Mesh(new THREE.BoxGeometry(8.4, 3.6, 2.6), baseMat);
+      mainKeep.position.y = 1.8;
+      mainKeep.castShadow = true;
+      mainKeep.receiveShadow = true;
+      baseGroup.add(mainKeep);
+
+      for (let i = -3; i <= 3; i++) {
+        const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.9, 0.8), baseTrimMat);
+        merlon.position.set(i * 1.18, 4.0, 0.85);
+        merlon.castShadow = true;
+        baseGroup.add(merlon);
+      }
+      [-4.5, 4.5].forEach((tx) => {
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.35, 4.6, 12), baseMat);
+        tower.position.set(tx, 2.3, 0);
+        tower.castShadow = true;
+        baseGroup.add(tower);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(1.55, 1.6, 12), baseTrimMat);
+        cap.position.set(tx, 5.4, 0);
+        cap.castShadow = true;
+        baseGroup.add(cap);
+      });
+      baseGroup.position.set(0, 0, BASE_Z);
+      scene.add(baseGroup);
+
+      // --- 3D PLAYER CANNON + GOLDEN GROUND AURA RING ---
+      const cannonGroup = new THREE.Group();
+      const cannonBlue = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.3, metalness: 0.25 });
+      const cannonDark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.55 });
+
+      const auraRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.55, 2.05, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.82 })
+      );
+      auraRing.rotation.x = -Math.PI / 2;
+      auraRing.position.y = 0.06;
+      cannonGroup.add(auraRing);
+
+      const cBase = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.72, 1.65), cannonDark);
+      cBase.position.y = 0.55;
+      cBase.castShadow = true;
+      cannonGroup.add(cBase);
+
+      [-1.05, 1.05].forEach((wx) => {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.38, 14), cannonDark);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(wx, 0.62, 0.1);
+        wheel.castShadow = true;
+        cannonGroup.add(wheel);
+      });
+
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.75, 2.3, 16), cannonBlue);
+      barrel.rotation.x = Math.PI / 2.25;
+      barrel.position.set(0, 1.28, -0.58);
+      barrel.castShadow = true;
+      cannonGroup.add(barrel);
+
+      const muzzle = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.13, 8, 16), cannonDark);
+      muzzle.position.set(0, 1.52, -1.6);
+      muzzle.rotation.x = -0.17;
+      cannonGroup.add(muzzle);
+
+      cannonGroup.position.set(0, 0, CANNON_Z);
+      scene.add(cannonGroup);
+
+      // --- SHARED UNIT GEOMETRIES & GLOSSY MATERIALS ---
+      const mobBodyGeo = new THREE.CylinderGeometry(0.28, 0.35, 0.74, 10);
+      const mobHeadGeo = new THREE.SphereGeometry(0.3, 10, 10);
+      const champBodyGeo = new THREE.CylinderGeometry(0.66, 0.84, 1.65, 12);
+      const champHeadGeo = new THREE.SphereGeometry(0.66, 12, 12);
+      const crownGeo = new THREE.ConeGeometry(0.48, 0.62, 5);
+
+      const blueMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.28, metalness: 0.18 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.28, metalness: 0.18 });
+      const redTankMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.35, metalness: 0.3 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.2, metalness: 0.72 });
+      const crownMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.15, metalness: 0.85 });
+
+      function createUnitMesh(team, isBig = false, isChamp = false) {
+        const g = new THREE.Group();
+        const mat = team === 'player' ? (isChamp ? goldMat : blueMat) : (isBig ? redTankMat : redMat);
+        if (isChamp) {
+          const body = new THREE.Mesh(champBodyGeo, blueMat);
+          body.position.y = 0.82;
+          body.castShadow = true;
+          const head = new THREE.Mesh(champHeadGeo, mat);
+          head.position.y = 1.85;
+          head.castShadow = true;
+          const crown = new THREE.Mesh(crownGeo, crownMat);
+          crown.position.y = 2.6;
+          g.add(body, head, crown);
+        } else {
+          const scale = isBig ? 1.65 : 1.0;
+          const body = new THREE.Mesh(mobBodyGeo, mat);
+          body.position.y = 0.37;
+          body.castShadow = true;
+          const head = new THREE.Mesh(mobHeadGeo, mat);
+          head.position.y = 0.9;
+          head.castShadow = true;
+          g.add(body, head);
+          if (isBig) {
+            // Boss/tank golden shoulder pads & floating HP bar
+            const padGeo = new THREE.BoxGeometry(0.45, 0.35, 0.45);
+            const lPad = new THREE.Mesh(padGeo, goldMat);
+            lPad.position.set(-0.46, 0.68, 0);
+            const rPad = new THREE.Mesh(padGeo, goldMat);
+            rPad.position.set(0.46, 0.68, 0);
+            g.add(lPad, rPad);
+          }
+          g.scale.setScalar(scale);
+        }
+        return g;
+      }
+
+      // Dynamic scene collections
+      let playerUnits = [];
+      let enemyUnits = [];
+      let gates = [];
+      let walls = [];
+      let props = [];
+      let particles = [];
+      let nextUnitId = 1;
+
+      const dynamicGroup = new THREE.Group();
+      scene.add(dynamicGroup);
+
+      function clearDynamic() {
+        while (dynamicGroup.children.length > 0) {
+          dynamicGroup.remove(dynamicGroup.children[0]);
+        }
+        playerUnits = [];
+        enemyUnits = [];
+        gates = [];
+        walls = [];
+        props = [];
+        particles = [];
+      }
+
+      // --- GAME STATE ---
+      let state = 'menu';
+      let lastTime = 0;
+      let fireTimer = 0;
+      let enemySpawnTimer = 0;
+      let waveCounter = 0;
+      let lootTimer = 0;
+      let earnedCoins = 0;
+      let earnedBricks = 0;
+      let screenShake = 0;
+
+      const cannon = { x: 0, targetX: 0, recoil: 0, charge: 0 };
+      const base = { hp: 100, maxHp: 100 };
+
+      function addSideCoinCylinder(x, z, valueText) {
+        const cylGroup = new THREE.Group();
+        const glass = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.68, 0.68, 2.3, 14),
+          new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.2, metalness: 0.65, transparent: true, opacity: 0.85 })
+        );
+        glass.position.y = 1.15;
+        glass.castShadow = true;
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.74, 0.74, 0.28, 14),
+          new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35 })
+        );
+        cap.position.y = 2.35;
+        const badge = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.4, 0.55),
+          new THREE.MeshBasicMaterial({ map: createPedestalLabelTexture(valueText, '#0f172a'), transparent: true })
+        );
+        badge.position.set(0, 1.15, 0.72);
+        cylGroup.add(glass, cap, badge);
+        cylGroup.position.set(x, 0, z);
+        dynamicGroup.add(cylGroup);
+        props.push(cylGroup);
+      }
+
+      function setupLevel(lvl) {
+        clearDynamic();
+        fireTimer = 0;
+        enemySpawnTimer = 0.7;
+        waveCounter = 0;
+        earnedCoins = 0;
+        earnedBricks = 0;
+        cannon.charge = 0;
+        cannon.x = 0;
+        cannon.targetX = 0;
+        cannonGroup.position.x = 0;
+        baseMat.color.setHex(0xb91c1c);
+
+        base.maxHp = Math.round(75 + lvl * 45 + Math.pow(lvl, 1.45) * 14);
+        base.hp = base.maxHp;
+
+        // Side coin cylinders like the reference bridge
+        addSideCoinCylinder(-5.15, -11.5, `${lvl * 25}`);
+        addSideCoinCylinder(5.15, -11.5, `${lvl * 50}`);
+
+        // 3D Framed Multiplier Gates
+        const addGate = (id, x, z, w, mult, vx, isPlus = false) => {
+          const gGroup = new THREE.Group();
+          const postGeo = new THREE.BoxGeometry(0.32, 2.35, 0.32);
+          const rimColor = mult >= 4 ? 0xa855f7 : (mult === 3 ? 0xf59e0b : 0x2563eb);
+          const postMat = new THREE.MeshStandardMaterial({ color: rimColor, emissive: rimColor, emissiveIntensity: 0.45 });
+
+          const pL = new THREE.Mesh(postGeo, postMat);
+          pL.position.set(-w / 2, 1.18, 0);
+          pL.castShadow = true;
+          const pR = new THREE.Mesh(postGeo, postMat);
+          pR.position.set(w / 2, 1.18, 0);
+          pR.castShadow = true;
+          const topBar = new THREE.Mesh(new THREE.BoxGeometry(w + 0.36, 0.3, 0.36), postMat);
+          topBar.position.set(0, 2.35, 0);
+
+          const fieldTex = createGateLabelTexture(mult, isPlus);
+          const field = new THREE.Mesh(
+            new THREE.PlaneGeometry(w - 0.1, 2.05),
+            new THREE.MeshBasicMaterial({ map: fieldTex, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+          );
+          field.position.set(0, 1.18, 0);
+
+          gGroup.add(pL, pR, topBar, field);
+          gGroup.position.set(x, 0, z);
+          dynamicGroup.add(gGroup);
+
+          gates.push({ id, mesh: gGroup, x, z, w, mult, vx, isPlus, pulse: 0 });
+        };
+
+        addGate(1, -2.8, 5.5, 3.2, lvl >= 3 ? 3 : 2, lvl >= 2 ? 2.1 + Math.min(lvl * 0.28, 3.2) : 0);
+        addGate(2, 2.8, 5.5, 3.0, lvl >= 5 ? 4 : 2, lvl >= 3 ? -(2.0 + Math.min(lvl * 0.25, 3.0)) : 0);
+        if (lvl >= 2) {
+          addGate(3, 0, -4.2, 3.6, lvl >= 6 ? 4 : 3, 2.6 + Math.min(lvl * 0.32, 3.8));
+        }
+
+        // Walls
+        const addWall = (x, z, w, d) => {
+          const wMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(w, 1.65, d),
+            new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
+          );
+          wMesh.position.set(x, 0.82, z);
+          wMesh.castShadow = true;
+          wMesh.receiveShadow = true;
+          dynamicGroup.add(wMesh);
+          walls.push({ x, z, w, d });
+        };
+
+        if (lvl >= 2) addWall(0, 0.6, 2.8, 1.1);
+        if (lvl >= 4) {
+          addWall(-3.6, -8.5, 2.3, 1.0);
+          addWall(3.6, -8.5, 2.3, 1.0);
+        }
+
+        updateBaseHud();
+        updateChampHud();
+        lootBanner.style.display = 'none';
+      }
+
+      function updateBaseHud() {
+        const pct = Math.max(0, (base.hp / base.maxHp) * 100);
+        baseHpFill.style.width = `${pct}%`;
+        baseHpText.textContent = state === 'loot'
+          ? '¡FORTALEZA DERRIBADA! - SAQUEO'
+          : `FORTALEZA: ${Math.ceil(base.hp)} / ${base.maxHp}`;
+      }
+
+      function updateChampHud() {
+        const c = Math.floor(cannon.charge);
+        champFill.style.height = `${Math.min(100, c)}%`;
+        if (c >= 100) {
+          champBtn.classList.add('ready');
+          champLabel.textContent = '¡LISTO!';
+        } else {
+          champBtn.classList.remove('ready');
+          champLabel.textContent = `${c}%`;
+        }
+      }
+
+      function spawnPlayerUnit(x, z, isChamp = false, passedGates = []) {
+        if (playerUnits.length > 130) return;
+        const mesh = createUnitMesh('player', false, isChamp);
+        const px = Math.max(-FIELD_HALF + 0.5, Math.min(FIELD_HALF - 0.5, x + (Math.random() - 0.5) * 0.25));
+        mesh.position.set(px, 0, z);
+        dynamicGroup.add(mesh);
+
+        const dmg = isChamp ? (7 + save.champLvl * 3.5) : (1 + (save.mobPowerLvl - 1) * 0.35);
+        const hp = isChamp ? (14 + save.champLvl * 6) : (1 + (save.mobPowerLvl - 1) * 0.25);
+
+        playerUnits.push({
+          id: nextUnitId++,
+          mesh,
+          x: px,
+          z,
+          vx: (Math.random() - 0.5) * 0.6,
+          vz: isChamp ? -7.2 : -(9.2 + Math.random() * 0.8),
+          r: isChamp ? 0.85 : 0.38,
+          hp,
+          dmg,
+          isChamp,
+          passedGates: new Set(passedGates)
+        });
+      }
+
+      function spawnEnemyUnit(laneX, isBig = false) {
+        if (enemyUnits.length > 75) return;
+        const mesh = createUnitMesh('enemy', isBig, false);
+        const ex = Math.max(-FIELD_HALF + 0.6, Math.min(FIELD_HALF - 0.6, laneX + (Math.random() - 0.5) * 0.8));
+        const ez = BASE_Z + 1.8;
+        mesh.position.set(ex, 0, ez);
+
+        const lvl = save.level;
+        const hp = isBig ? (4.8 + lvl * 1.65) : (1.1 + (lvl - 1) * 0.35);
+        const dmg = isBig ? (3.0 + lvl * 0.3) : (1 + (lvl - 1) * 0.22);
+
+        let hpSprite = null;
+        if (isBig) {
+          const spriteMat = new THREE.SpriteMaterial({ map: createHpSpriteTexture(hp, hp, 'JEFE') });
+          hpSprite = new THREE.Sprite(spriteMat);
+          hpSprite.position.set(0, 2.55, 0);
+          hpSprite.scale.set(2.4, 0.6, 1);
+          mesh.add(hpSprite);
+        }
+
+        dynamicGroup.add(mesh);
+
+        enemyUnits.push({
+          id: nextUnitId++,
+          mesh,
+          hpSprite,
+          x: ex,
+          z: ez,
+          vx: 0,
+          vz: isBig ? (3.4 + Math.min(lvl * 0.14, 1.4)) : (4.3 + Math.min(lvl * 0.22, 2.2)),
+          r: isBig ? 0.68 : 0.4,
+          hp,
+          maxHp: hp,
+          dmg,
+          isBig
+        });
+      }
+
+      function spawnEnemyWave() {
+        const lvl = save.level;
+        waveCounter++;
+        const lanes = [-4.2, 0, 4.2];
+        if (lvl === 1) {
+          spawnEnemyUnit(waveCounter % 3 === 0 ? (Math.random() < 0.5 ? -3.4 : 3.4) : 0, false);
+        } else {
+          const flankIdx = waveCounter % 3;
+          const baseCount = Math.min(3, 1 + Math.floor(lvl / 3));
+          for (let i = 0; i < baseCount; i++) {
+            const lane = lanes[(flankIdx + i) % 3];
+            const isTank = lvl >= 4 && Math.random() < Math.min(0.42, 0.14 + (lvl - 4) * 0.05);
+            spawnEnemyUnit(lane, isTank);
+          }
+          if (lvl >= 3 && waveCounter % 2 === 0) {
+            const sideLane = Math.random() < 0.5 ? -4.3 : 4.3;
+            spawnEnemyUnit(sideLane, lvl >= 5 && Math.random() < 0.28);
+          }
+        }
+      }
+
+      function trySpawnChampion() {
+        if (cannon.charge < 100 || (state !== 'playing' && state !== 'loot')) return;
+        cannon.charge = 0;
+        spawnPlayerUnit(cannon.x, CANNON_Z - 1.5, true);
+        cannon.recoil = 0.6;
+        screenShake = 0.35;
+        sfxChamp();
+        updateChampHud();
+      }
+
+      const partGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+      function addParticles(x, y, z, color, count = 4) {
+        if (particles.length > 70) return;
+        const mat = new THREE.MeshBasicMaterial({ color });
+        for (let i = 0; i < count; i++) {
+          const m = new THREE.Mesh(partGeo, mat);
+          m.position.set(x, y, z);
+          dynamicGroup.add(m);
+          particles.push({
+            mesh: m,
+            vx: (Math.random() - 0.5) * 6,
+            vy: 2 + Math.random() * 4,
+            vz: (Math.random() - 0.5) * 6,
+            life: 0.35 + Math.random() * 0.2
+          });
+        }
+      }
+
+      // --- INPUT ---
+      let isPointerDown = false;
+      const keys = { left: false, right: false };
+
+      function setPointerX(clientX) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const norm = ((clientX - rect.left) / rect.width) * 2 - 1;
+        cannon.targetX = Math.max(-FIELD_HALF + 1.0, Math.min(FIELD_HALF - 1.0, norm * (FIELD_HALF - 0.4)));
+      }
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        ensureAudio();
+        isPointerDown = true;
+        setPointerX(e.clientX);
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (isPointerDown) setPointerX(e.clientX);
+      });
+      window.addEventListener('pointerup', () => { isPointerDown = false; });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+        if (e.key === ' ' && (state === 'playing' || state === 'loot')) {
+          e.preventDefault();
+          trySpawnChampion();
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+      });
+
+      champBtn.addEventListener('click', () => {
+        ensureAudio();
+        trySpawnChampion();
+      });
+
+      function startGame() {
+        ensureAudio();
+        menuOverlay.classList.add('hidden');
+        endOverlay.classList.add('hidden');
+        setupLevel(save.level);
+        state = 'playing';
+      }
+
+      function finishLevel(won) {
+        state = 'end';
+        lootBanner.style.display = 'none';
+        if (won) {
+          const bonusCoins = 22 + Math.floor(save.level * 7);
+          earnedCoins += bonusCoins;
+          save.coins += earnedCoins;
+          save.bricks += earnedBricks;
+          save.level++;
+          sfxWin();
+          endTitle.textContent = '¡VICTORIA!';
+          endTitle.style.background = 'linear-gradient(135deg, #34d399, #fde047)';
+          endTitle.style.webkitBackgroundClip = 'text';
+          endTitle.style.webkitTextFillColor = 'transparent';
+          endSubtitle.textContent = '¡Fortaleza saqueada!';
+          endNextBtn.textContent = `▶ NIVEL ${save.level}`;
+          endNextBtn.className = 'primary-btn green';
+        } else {
+          earnedCoins = Math.max(8, Math.floor(earnedCoins * 0.45));
+          save.coins += earnedCoins;
+          sfxLose();
+          endTitle.textContent = 'DERROTA';
+          endTitle.style.background = 'linear-gradient(135deg, #f87171, #fb923c)';
+          endTitle.style.webkitBackgroundClip = 'text';
+          endTitle.style.webkitTextFillColor = 'transparent';
+          endSubtitle.textContent = 'Un enemigo cruzó tu línea defensiva';
+          endNextBtn.textContent = '↻ REINTENTAR';
+          endNextBtn.className = 'primary-btn orange';
+        }
+        persistSave();
+        updateUI();
+        endCoins.textContent = earnedCoins;
+        endBricks.textContent = earnedBricks;
+        endOverlay.classList.remove('hidden');
+      }
+
+      playBtn.addEventListener('click', startGame);
+      endNextBtn.addEventListener('click', startGame);
+      endMenuBtn.addEventListener('click', () => {
+        endOverlay.classList.add('hidden');
+        menuOverlay.classList.remove('hidden');
+        state = 'menu';
+        updateUI();
+      });
+
+      // --- UPDATE LOOP ---
+      function update(dt) {
+        // Animate water waves & golden aura ring even in menu
+        waterTex.offset.y -= dt * 0.09;
+        waterTex.offset.x += dt * 0.025;
+        auraRing.rotation.z += dt * 1.4;
+        const pulseScale = 1 + Math.sin(performance.now() * 0.006) * 0.06;
+        auraRing.scale.setScalar(pulseScale);
+
+        if (state !== 'playing' && state !== 'loot') return;
+
+        const keySpeed = 10.5;
+        if (keys.left) cannon.targetX = Math.max(-FIELD_HALF + 1.0, cannon.targetX - keySpeed * dt);
+        if (keys.right) cannon.targetX = Math.min(FIELD_HALF - 1.0, cannon.targetX + keySpeed * dt);
+
+        cannon.x += (cannon.targetX - cannon.x) * Math.min(1, dt * 14);
+        cannon.recoil = Math.max(0, cannon.recoil - dt * 3.5);
+        cannonGroup.position.x = cannon.x;
+        cannonGroup.position.z = CANNON_Z + cannon.recoil;
+
+        screenShake = Math.max(0, screenShake - dt * 1.8);
+        if (screenShake > 0) {
+          camera.position.x = (Math.random() - 0.5) * screenShake;
+          camera.position.y = 16.2 + (Math.random() - 0.5) * screenShake;
+        } else {
+          camera.position.x = 0;
+          camera.position.y = 16.2;
+        }
+
+        const baseRPS = 2.0;
+        const shotsPerSec = baseRPS * Math.pow(1.12, Math.min(save.fireRateLvl - 1, MAX_FR_LVL - 1));
+        fireTimer += dt;
+        const interval = 1 / shotsPerSec;
+        if (fireTimer >= interval) {
+          fireTimer -= interval;
+          spawnPlayerUnit(cannon.x, CANNON_Z - 1.4, false);
+          cannon.recoil = 0.3;
+          cannon.charge = Math.min(100, cannon.charge + 2.2);
+          updateChampHud();
+          sfxShoot();
+        }
+
+        for (const g of gates) {
+          if (g.vx !== 0) {
+            g.x += g.vx * dt;
+            const limit = FIELD_HALF - g.w / 2 - 0.25;
+            if (g.x < -limit) { g.x = -limit; g.vx = Math.abs(g.vx); }
+            if (g.x > limit) { g.x = limit; g.vx = -Math.abs(g.vx); }
+            g.mesh.position.x = g.x;
+          }
+          g.pulse = Math.max(0, g.pulse - dt * 4);
+          g.mesh.scale.setScalar(1 + g.pulse * 0.08);
+        }
+
+        if (state === 'playing') {
+          enemySpawnTimer -= dt;
+          if (enemySpawnTimer <= 0) {
+            enemySpawnTimer = Math.max(0.55, 1.35 - save.level * 0.075);
+            spawnEnemyWave();
+          }
+        } else if (state === 'loot') {
+          lootTimer -= dt;
+          lootBanner.textContent = `⛏️ ¡SAQUEO ${lootTimer.toFixed(1)}s! +${earnedBricks} 🧱`;
+          if (lootTimer <= 0) {
+            finishLevel(true);
+            return;
+          }
+        }
+
+        for (let i = playerUnits.length - 1; i >= 0; i--) {
+          const u = playerUnits[i];
+          u.x += u.vx * dt;
+          u.z += u.vz * dt;
+
+          if (u.x < -FIELD_HALF + u.r) { u.x = -FIELD_HALF + u.r; u.vx = Math.abs(u.vx) * 0.5; }
+          if (u.x > FIELD_HALF - u.r) { u.x = FIELD_HALF - u.r; u.vx = -Math.abs(u.vx) * 0.5; }
+
+          for (const w of walls) {
+            if (Math.abs(u.x - w.x) < w.w / 2 + u.r && Math.abs(u.z - w.z) < w.d / 2 + u.r) {
+              u.x = u.x < w.x ? w.x - w.w / 2 - u.r - 0.05 : w.x + w.w / 2 + u.r + 0.05;
+            }
+          }
+
+          for (const g of gates) {
+            if (!u.passedGates.has(g.id)) {
+              if (Math.abs(u.z - g.z) < 0.55 && Math.abs(u.x - g.x) < g.w / 2) {
+                u.passedGates.add(g.id);
+                g.pulse = 1;
+                sfxMultiply();
+                const copies = g.mult - 1;
+                for (let c = 0; c < copies; c++) {
+                  spawnPlayerUnit(u.x + (Math.random() - 0.5) * 0.7, u.z - 0.35, u.isChamp, Array.from(u.passedGates));
+                }
+              }
+            }
+          }
+
+          if (u.z - u.r <= BASE_Z + 1.35 && Math.abs(u.x) < 4.8) {
+            if (state === 'playing') {
+              base.hp -= u.dmg;
+              earnedCoins += u.isChamp ? 2 : 0;
+              cannon.charge = Math.min(100, cannon.charge + (u.isChamp ? 0 : 2.0));
+              addParticles(u.x, 1.2, BASE_Z + 1.5, 0xfde047, 3);
+              screenShake = Math.max(screenShake, u.isChamp ? 0.32 : 0.08);
+              sfxHit();
+              dynamicGroup.remove(u.mesh);
+              playerUnits.splice(i, 1);
+
+              if (base.hp <= 0) {
+                base.hp = 0;
+                state = 'loot';
+                lootTimer = 4.5;
+                lootBanner.style.display = 'block';
+                baseMat.color.setHex(0xd97706);
+                enemyUnits.forEach((e) => dynamicGroup.remove(e.mesh));
+                enemyUnits = [];
+                screenShake = 0.65;
+                addParticles(0, 2.5, BASE_Z + 1.5, 0xf59e0b, 14);
+              }
+              updateBaseHud();
+              updateChampHud();
+              continue;
+            } else if (state === 'loot') {
+              earnedBricks += u.isChamp ? 4 : 1;
+              earnedCoins += u.isChamp ? 2 : 1;
+              addParticles(u.x, 1.4, BASE_Z + 1.5, 0xfb923c, 3);
+              sfxHit();
+              dynamicGroup.remove(u.mesh);
+              playerUnits.splice(i, 1);
+              continue;
+            }
+          }
+
+          if (u.z < BASE_Z - 3) {
+            dynamicGroup.remove(u.mesh);
+            playerUnits.splice(i, 1);
+            continue;
+          }
+
+          u.mesh.position.set(u.x, Math.abs(Math.sin(performance.now() * 0.015 + u.id)) * 0.14, u.z);
+        }
+
+        for (let i = enemyUnits.length - 1; i >= 0; i--) {
+          const e = enemyUnits[i];
+          e.x += e.vx * dt;
+          e.z += e.vz * dt;
+
+          for (const w of walls) {
+            if (Math.abs(e.x - w.x) < w.w / 2 + e.r && Math.abs(e.z - w.z) < w.d / 2 + e.r) {
+              e.x = e.x < w.x ? w.x - w.w / 2 - e.r - 0.05 : w.x + w.w / 2 + e.r + 0.05;
+            }
+          }
+
+          if (e.z >= DANGER_Z) {
+            finishLevel(false);
+            return;
+          }
+
+          e.mesh.position.set(e.x, Math.abs(Math.sin(performance.now() * 0.012 + e.id)) * 0.12, e.z);
+        }
+
+        for (let i = playerUnits.length - 1; i >= 0; i--) {
+          const p = playerUnits[i];
+          for (let j = enemyUnits.length - 1; j >= 0; j--) {
+            const e = enemyUnits[j];
+            const dx = p.x - e.x;
+            const dz = p.z - e.z;
+            const rr = p.r + e.r;
+            if (dx * dx + dz * dz <= rr * rr) {
+              p.hp -= e.dmg;
+              e.hp -= p.dmg;
+              addParticles((p.x + e.x) / 2, 0.7, (p.z + e.z) / 2, 0xffffff, 2);
+              sfxHit();
+              if (e.hp <= 0) {
+                earnedCoins += e.isBig ? 2 : 0;
+                cannon.charge = Math.min(100, cannon.charge + (e.isBig ? 6 : 2.5));
+                updateChampHud();
+                dynamicGroup.remove(e.mesh);
+                enemyUnits.splice(j, 1);
+              } else if (e.isBig && e.hpSprite) {
+                const oldMap = e.hpSprite.material.map;
+                e.hpSprite.material.map = createHpSpriteTexture(e.hp, e.maxHp, 'JEFE');
+                e.hpSprite.material.needsUpdate = true;
+                if (oldMap) oldMap.dispose();
+              }
+              if (p.hp <= 0) {
+                dynamicGroup.remove(p.mesh);
+                playerUnits.splice(i, 1);
+                break;
+              }
+            }
+          }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.mesh.position.x += pt.vx * dt;
+          pt.mesh.position.y += pt.vy * dt;
+          pt.mesh.position.z += pt.vz * dt;
+          pt.vy -= 14 * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) {
+            dynamicGroup.remove(pt.mesh);
+            particles.splice(i, 1);
+          }
+        }
+      }
+
+      function resize() {
+        const w = app.clientWidth;
+        const h = app.clientHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+
+      function loop(ts) {
+        const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
+        lastTime = ts;
+        update(dt);
+        renderer.render(scene, camera);
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+      updateUI();
+      setupLevel(save.level);
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
